@@ -1,160 +1,236 @@
 window.DBP_QUIZ=window.DBP_QUIZ||{};window.DBP_QUIZ["14"]={
  "no": "14",
- "title": "UDF：Python・Pandas・SQL・Unity Catalog 関数",
- "short": "UDF と UC 関数",
- "sec": "S1",
+ "title": "イベントログと外からの操作：REST API・CLI・SDK・シークレット",
+ "short": "イベントログと API・CLI・SDK",
+ "sec": "S4",
  "questions": [
   {
    "id": "14-1",
-   "sec": "S1",
-   "q": "Python UDF で各行のスコアを計算する処理が、データ量の増加とともに非常に遅くなりました。Python のライブラリ（NumPy など）は使い続けたい。最も効果的な改善はどれですか？",
+   "sec": "S4",
+   "q": "Lakeflow Pipelines のテーブルに設定したエクスペクテーションについて、日ごとの不合格件数の推移を SQL で集計したい。最も適切な情報源はどれですか？",
    "choices": [
-    "Pandas UDF（@pandas_udf）に書き換え、Arrow でまとめて処理する",
-    "collect() でドライバーに集めてから計算する",
-    "Python UDF の中で print を減らす",
-    "クラスタのドライバーだけを大きくする"
+    "パイプラインのイベントログ（event_type = 'flow_progress' の details にある data_quality）",
+    "クラスタのドライバーログ",
+    "テーブルの DESCRIBE HISTORY",
+    "system.billing.usage"
    ],
    "answer": 0,
    "exp": [
-    "正解。Pandas UDF は多くの行をまとめて渡す（ベクトル化）ので、1行ずつの Python UDF より速い。",
-    "大量データをドライバーに集めるとメモリ不足になり、並列処理もできない。",
-    "多少は変わるかもしれないが、1行ずつ往復する根本の問題は残る。",
-    "UDF の処理はワーカーで行われる。ドライバーだけ大きくしても改善しない。"
+    "正解。エクスペクテーションの結果は、イベントログの flow_progress に記録される。event_log() で読める。",
+    "ログの文字を探すのは大変で、集計にも向かない。",
+    "テーブルの変更履歴で、エクスペクテーションの合否件数はわからない。",
+    "コストの記録で、品質の結果は入っていない。"
    ],
-   "point": "Python UDF が遅い → Pandas UDF（ベクトル化）"
+   "point": "品質の結果 → イベントログ flow_progress"
   },
   {
    "id": "14-2",
-   "sec": "S1",
-   "q": "Python UDF が、組み込み関数や SQL UDF に比べて遅くなりやすい主な理由はどれですか？",
+   "sec": "S4",
+   "q": "マテリアライズドビューの更新が毎回遅く、増分ではなく全件の再計算になっているのではと疑っています。理由も含めて確かめるには、イベントログのどの event_type を見ますか？",
    "choices": [
-    "Python UDF はキャッシュを消すから",
-    "Python は計算を間違えやすいから",
-    "データを1行ずつ Spark（JVM）と Python の間で変換・往復させ、Spark が中身を最適化できないから",
-    "Python UDF はドライバーだけで動くから"
+    "update_progress",
+    "planning_information",
+    "user_action",
+    "cluster_resources"
    ],
-   "answer": 2,
+   "answer": 1,
    "exp": [
-    "キャッシュとは関係ない。",
-    "計算の正確さとは関係ない。",
-    "正解。行ごとの変換・往復のコストがかかり、Spark からは中身の見えない箱なので最適化もできない。",
-    "UDF はワーカーで分散して動く。"
+    "更新全体の状態（開始・失敗・完了）で、増分かどうかの理由はわからない。",
+    "正解。planning_information に、増分で更新できたか、全件再計算になったか、その理由が記録される。",
+    "だれが開始・停止したかの記録。",
+    "コンピュートの状況の記録。"
    ],
-   "point": "Python UDF＝1行ずつ往復＋最適化されない"
+   "point": "増分か全件か → planning_information"
   },
   {
    "id": "14-3",
-   "sec": "S1",
-   "q": "価格に 1.1 を掛けた列を作るために、開発者が Python UDF を作ろうとしています。最も適切なアドバイスはどれですか？",
+   "sec": "S4",
+   "q": "パイプラインのイベントログを SQL で読む方法として正しいものはどれですか？",
    "choices": [
-    "UDF は使わず、price * 1.1 という組み込みの式で書く",
-    "Pandas UDF にするべき",
-    "Python UDF で問題ない",
-    "Scala で UDF を書くべき"
+    "DESCRIBE EVENTS main.sales.orders_silver",
+    "SELECT * FROM system.billing.usage",
+    "SELECT * FROM event_log(TABLE(main.sales.orders_silver))",
+    "SHOW LOGS"
    ],
-   "answer": 0,
+   "answer": 2,
    "exp": [
-    "正解。組み込みの式・関数で書けるなら、それが一番速く、最適化もされる。",
-    "Pandas UDF は Python UDF より速いが、そもそも UDF がいらない。",
-    "動くが、不要な UDF で遅くなる。",
-    "UDF を書く必要がない。"
+    "このようなコマンドはない。",
+    "コストのテーブル。",
+    "正解。event_log() 関数にパイプラインのテーブル（またはパイプライン ID）を渡して読む。",
+    "このようなコマンドはない。"
    ],
-   "point": "まず組み込み関数・式で書けないか考える"
+   "point": "event_log(TABLE(…)) で読む"
   },
   {
    "id": "14-4",
-   "sec": "S1",
-   "q": "全社で共通の「顧客ランク判定」ロジックを1か所で管理し、許可された人だけが SQL ウェアハウスやノートブックから使えるようにしたい。最も適切な方法はどれですか？",
+   "sec": "S4",
+   "q": "Auto Loader のストリーミング処理で、データが届く量に処理が追いついていないかを監視したい。最も注目すべき指標はどれですか？",
    "choices": [
-    "一時ビューとして定義する",
-    "各自のノートブックに同じ Python UDF をコピーする",
-    "ロジックを Wiki に書いて各自で実装してもらう",
-    "Unity Catalog に関数（CREATE FUNCTION main.util.rank …）を作り、利用者に EXECUTE 権限を付ける"
+    "クラスタの作成日",
+    "未処理のファイル数・バイト数（バックログ。numFilesOutstanding など）が増え続けていないか",
+    "ノートブックのセルの数",
+    "テーブルのコメントの長さ"
    ],
-   "answer": 3,
+   "answer": 1,
    "exp": [
-    "一時ビューはセッション限りで、共有も権限管理もできない。",
-    "コピーすると、修正のたびに全員分を直す必要があり、ずれも起きる。",
-    "実装がばらばらになり、同じ結果にならない。",
-    "正解。UC 関数は1か所で管理でき、EXECUTE 権限で使える人を決められる。"
+    "関係ない。",
+    "正解。バックログが増え続けるなら、入る速さに処理が追いついていない。",
+    "関係ない。",
+    "関係ない。"
    ],
-   "point": "共有・権限管理 → Unity Catalog 関数＋EXECUTE"
+   "point": "ストリーミングの遅れ → バックログ"
   },
   {
    "id": "14-5",
-   "sec": "S1",
-   "q": "Unity Catalog に登録された関数 main.util.mask_email を、分析チームが SELECT 文の中で使えるようにするために必要な権限はどれですか？（カタログ・スキーマの USE 権限はあるものとします）",
+   "sec": "S4",
+   "q": "CI/CD のスクリプトから、Databricks のジョブを実行して結果を待ちたい。Python で書きたい場合、最も適した方法はどれですか？",
    "choices": [
-    "READ FILES ON FUNCTION",
-    "SELECT ON FUNCTION",
-    "EXECUTE ON FUNCTION",
-    "MODIFY ON FUNCTION"
+    "ノートブックをメールで送る",
+    "Databricks SDK の WorkspaceClient().jobs.run_now(job_id=…).result() を使う",
+    "ブラウザを自動操作してボタンを押す",
+    "ジョブの画面のスクリーンショットを撮る"
    ],
-   "answer": 2,
+   "answer": 1,
    "exp": [
-    "READ FILES は外部ロケーション・ボリュームのファイルを読む権限。",
-    "SELECT はテーブル・ビューを読む権限。関数には使わない。",
-    "正解。関数を呼び出すには EXECUTE 権限が必要。",
-    "MODIFY はテーブルのデータを変更する権限。"
+    "実行はできない。",
+    "正解。SDK は Python から REST API を使いやすくした部品。run_now で実行し、result() で終わるまで待てる。",
+    "壊れやすく、正しい方法ではない。",
+    "実行はできない。"
    ],
-   "point": "関数を使う → EXECUTE"
+   "point": "Python で自動化 → SDK"
   },
   {
    "id": "14-6",
-   "sec": "S1",
-   "q": "SQL UDF（CREATE FUNCTION … RETURN 式）が Python UDF より速くなりやすい理由として正しいものはどれですか？",
+   "sec": "S4",
+   "q": "REST API・CLI・SDK の関係として正しいものはどれですか？",
    "choices": [
-    "SQL UDF は GPU で動くから",
-    "SQL UDF は結果をキャッシュするから",
-    "SQL UDF の式はクエリの中に展開され、Spark の最適化の対象になるから",
-    "SQL UDF はドライバーだけで動くから"
+    "3つはまったく別の機能で、できることが違う",
+    "SDK は Databricks の画面からしか使えない",
+    "CLI と SDK は、REST API を使いやすく包んだもので、中身は同じ API を呼んでいる",
+    "CLI は Python からしか使えない"
    ],
    "answer": 2,
    "exp": [
-    "GPU とは関係ない。",
-    "結果を自動でキャッシュするわけではない。",
-    "正解。SQL UDF の本体は SQL の式なので、クエリに埋め込まれて最適化される。",
-    "分散して動く。"
+    "中身は同じ REST API。",
+    "SDK はプログラムから使う。",
+    "正解。CLI はコマンド、SDK はプログラムの部品として、同じ REST API を使いやすくしている。",
+    "CLI はコマンドとして、シェルなどから使う。"
    ],
-   "point": "SQL UDF＝式として展開・最適化"
+   "point": "CLI・SDK＝REST API を包んだもの"
   },
   {
    "id": "14-7",
-   "sec": "S1",
-   "q": "1行の入力（例：注文）から、商品ごとに複数の行を作って「表」として返す関数を Python で作りたい。最も適したものはどれですか？",
+   "sec": "S4",
+   "q": "毎晩の本番の自動化処理から Databricks の API を呼び出します。認証の方法として最も適切なものはどれですか？",
    "choices": [
-    "SQL UDF",
-    "Python UDF",
-    "Pandas UDF（Series → Series）",
-    "Python UDTF（ユーザー定義テーブル関数）"
+    "認証なしで呼ぶ",
+    "担当者個人のトークンをスクリプトに直接書く",
+    "サービスプリンシパルを作り、OAuth で認証する（資格情報はシークレットなどで管理）",
+    "管理者のパスワードを共有する"
    ],
-   "answer": 3,
+   "answer": 2,
    "exp": [
-    "SQL UDF でも表を返す関数は作れるが、Python で作るという条件に合わない。",
-    "ふつうの UDF は1行に対して1つの値を返す。",
-    "Series → Series は行の数が変わらない。",
-    "正解。UDTF は表（複数の行）を返す関数。"
+    "API は認証が必要。",
+    "個人に依存し、退職・異動で止まる。コードに書くと漏えいの危険もある。",
+    "正解。サービスプリンシパルはロボット用のアカウント。資格情報はコードに書かずにシークレットなどで管理する。",
+    "パスワードの共有はセキュリティ上の大問題。"
    ],
-   "point": "表を返す → UDTF"
+   "point": "自動化 → サービスプリンシパル＋OAuth"
   },
   {
    "id": "14-8",
-   "sec": "S1",
-   "q": "顧客ごとにデータをまとめ、pandas の DataFrame としてモデルを当てはめる処理を分散して行いたい。最も適した API はどれですか？",
+   "sec": "S4",
+   "q": "ジョブのどのタスクが繰り返し失敗しているか、過去の実行を見比べて素早く把握したい。ジョブの画面で最も適した表示はどれですか？",
    "choices": [
-    "collect() してから for ループで処理",
-    "@udf を付けた Python UDF",
-    "SQL UDF",
-    "groupBy(\"customer_id\").applyInPandas(関数, スキーマ)"
+    "クラスタのイベントログ",
+    "ノートブックのセル出力",
+    "Catalog Explorer",
+    "マトリックス表示（タスク×実行の表）"
    ],
    "answer": 3,
    "exp": [
-    "ドライバーに集めると分散処理にならず、メモリ不足の原因にもなる。",
-    "1行ずつの処理で、グループ単位の処理には向かない。",
-    "pandas の処理はできない。",
-    "正解。applyInPandas はグループごとに pandas の DataFrame を受け取って処理し、分散して実行できる。"
+    "クラスタの起動・停止などの記録で、タスクの失敗の比較には向かない。",
+    "1回の実行の結果しかわからない。",
+    "データの一覧を見る画面。",
+    "正解。マトリックス表示では、タスクごとに過去の実行の成功・失敗が並び、繰り返し失敗するタスクが一目でわかる。"
    ],
-   "point": "グループごとに pandas → applyInPandas"
+   "point": "どのタスクがよく失敗するか → マトリックス表示"
+  },
+  {
+   "id": "14-9",
+   "sec": "S4",
+   "q": "昨日、だれかが Lakeflow Pipelines のパイプラインで完全更新（full refresh）を実行し、データが作り直されていました。だれが実行したかを調べるのに最も適切なものはどれですか？",
+   "choices": [
+    "テーブルの _rescued_data 列を見る",
+    "クラスタのドライバーログを見る",
+    "パイプラインのイベントログで event_type = 'user_action' のイベントを見る",
+    "system.billing.usage を見る"
+   ],
+   "answer": 2,
+   "exp": [
+    "Auto Loader の列で関係ない。",
+    "操作した人の記録ではない。",
+    "正解。user_action に、だれが開始・停止・完全更新などをしたかが記録される。",
+    "費用の記録で、だれが操作したかはわからない。"
+   ],
+   "point": "パイプラインの操作の記録 → user_action"
+  },
+  {
+   "id": "14-10",
+   "sec": "S4",
+   "q": "CI のパイプラインで、テスト用のノートブックを、ジョブとして保存せずに一度だけ Databricks で実行したい。最も適切な API はどれですか？",
+   "choices": [
+    "Jobs API の jobs create",
+    "Jobs API の runs submit",
+    "Jobs API の jobs reset",
+    "SQL Statement Execution API"
+   ],
+   "answer": 1,
+   "exp": [
+    "ジョブを作って保存する。",
+    "正解。runs submit はジョブを保存せずに1回だけ実行する。ジョブの一覧には残らない。",
+    "既存のジョブの設定を置きかえる。",
+    "SQL を実行する API で、ノートブックの実行ではない。"
+   ],
+   "point": "保存せず1回だけ → runs submit"
+  },
+  {
+   "id": "14-11",
+   "sec": "S4",
+   "q": "Kafka に接続するパスワードを、ノートブックに直接書かずに使いたい。最も適切な方法はどれですか？",
+   "choices": [
+    "ノートブックの先頭にパスワードを書いて、そのセルを非表示にする",
+    "シークレットスコープに登録し、dbutils.secrets.get(scope, key) で取り出す",
+    "パスワードを Delta テーブルに保存して全員に SELECT を付ける",
+    "ジョブのパラメータにパスワードを書く"
+   ],
+   "answer": 1,
+   "exp": [
+    "コードに残り、Git などから見えてしまう。",
+    "正解。シークレットは表示しても [REDACTED] になり、読める人も ACL で決められる。",
+    "だれでも見られてしまう。",
+    "設定画面で見えてしまう。"
+   ],
+   "point": "パスワード → シークレット（dbutils.secrets.get）"
+  },
+  {
+   "id": "14-12",
+   "sec": "S4",
+   "q": "会社ではすでに Apache Airflow でバッチ全体を管理しています。Airflow から Databricks のジョブを起動し、完了を確認したい。最も適切な方法はどれですか？",
+   "choices": [
+    "ジョブの画面を人が見て、終わったら Airflow を手で進める",
+    "Airflow の中で Spark をインストールして同じ処理を書き直す",
+    "Airflow から Jobs API の run-now（Databricks 用のオペレーター）でジョブを起動する",
+    "Databricks のジョブを毎分のスケジュールにして Airflow と同期させる"
+   ],
+   "answer": 2,
+   "exp": [
+    "自動化にならない。",
+    "Databricks の良さを捨てることになり、手間も大きい。",
+    "正解。外部のオーケストレーターからは、Jobs API（run-now）で起動・状態の確認ができる。",
+    "空回りが多く、正確に連携できない。"
+   ],
+   "point": "外部のオーケストレーター → Jobs API run-now"
   }
  ]
 };

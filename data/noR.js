@@ -1,6 +1,6 @@
 window.DBP_QUIZ=window.DBP_QUIZ||{};window.DBP_QUIZ["R"]={
  "no": "R",
- "title": "総復習：9分野のひっかけを一気におさらい",
+ "title": "総復習：9分野のキーワード・数字・まぎらわしいペア",
  "short": "総復習",
  "sec": "ALL",
  "questions": [
