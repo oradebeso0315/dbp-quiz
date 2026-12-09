@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBP 履歴</title><link rel="stylesheet" href="style.css">
+<script src="app.js"></script><script src="data/manifest.js"></script></head>
+<body>
+<header><a href="index.html">←</a><span class="t">履歴</span></header>
+<main id="main"></main>
+<script>
+const L = "ABCDEFGH";
+const MODE_NAME = {random: "ランダム20問", wrong: "間違えた問題"};
+loadAllData().then(() => {
+  const store = loadStore(), idx = questionIndex(), a = new URLSearchParams(location.search).get("a");
+  const name = at => at.no ? (at.no === "R" ? "総復習編" : `No.${at.no}`) : MODE_NAME[at.mode] || at.mode;
+  if (a === null) {
+    if (!store.attempts.length) { document.getElementById("main").innerHTML = '<div class="card">まだ記録がありません。</div>'; return; }
+    document.getElementById("main").innerHTML = `<div class="card"><h2>これまでの結果（新しい順）</h2><div class="hist">` +
+      store.attempts.map((at, i) => ({at, i})).reverse().map(({at, i}) => {
+        const c = at.items.filter(x => x.correct).length;
+        return `<a href="history.html?a=${i}"><span>${fmtDate(at.ts)}　${name(at)}</span><span>${c}/${at.items.length} ${badge(pct(c, at.items.length))}</span></a>`;
+      }).join("") + `</div></div>
+      <div class="card"><button class="btn sub block" id="clr">記録をすべて消す</button></div>`;
+    document.getElementById("clr").onclick = () => { if (confirm("この端末のテスト記録をすべて消します。元に戻せません。よろしいですか？")) { localStorage.removeItem(STORE_KEY); location.reload(); } };
+    return;
+  }
+  const at = store.attempts[+a]; if (!at) return;
+  const c = at.items.filter(x => x.correct).length;
+  document.getElementById("main").innerHTML = `<div class="card"><h2>${fmtDate(at.ts)}　${name(at)}　${c}/${at.items.length}</h2></div>` +
+    at.items.map((it, k) => { const q = idx[it.qid]; if (!q) return "";
+      return `<div class="card done"><div class="qhead"><span>No.${q.id.split("-")[0]} ・ ${SEC_NAMES[q.sec] || q.sec}</span><span>${it.correct ? "○" : "×"} 問${k + 1}</span></div>
+      <div class="qtext">${rich(q.q)}</div>
+      ${q.choices.map((ch, i) => `<div class="choice ${i === q.answer ? "ok" : i === it.chosen ? "ng" : ""}"><span class="mark">${i === q.answer ? "○ 正解" : i === it.chosen ? "× あなたの回答" : ""}</span><span class="lab">${L[i]}</span>${rich(ch)}<div class="exp">${rich(q.exp[i])}</div></div>`).join("")}
+      ${q.point ? `<div class="point">${rich(q.point)}</div>` : ""}</div>`; }).join("");
+});
+</script>
+</body></html>

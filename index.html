@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBP 通勤テスト</title><link rel="stylesheet" href="style.css">
+<script src="app.js"></script><script src="data/manifest.js"></script></head>
+<body>
+<header><span class="logo">DBP</span><span class="t">通勤テスト（DE Professional）</span><a href="history.html">履歴</a></header>
+<main>
+  <div class="card">
+    <h2>分野別の正答率</h2>
+    <div class="small">各問題の「最新の回答」で計算しています。（　）内は試験での配点です。</div>
+    <div id="secs"></div>
+  </div>
+  <div class="card">
+    <h2>復習</h2>
+    <div class="row">
+      <a class="btn primary" id="btnReview" href="quiz.html?no=R">総復習編</a>
+      <a class="btn sub" href="quiz.html?mode=random">ランダム20問</a>
+      <a class="btn sub" id="btnWrong" href="quiz.html?mode=wrong">間違えた問題だけ</a>
+    </div>
+  </div>
+  <div class="card">
+    <h2>No別のテスト</h2>
+    <div class="nolist" id="nos"></div>
+  </div>
+  <p class="small">記録はこの端末のブラウザにだけ保存されます（別のスマホやブラウザとは共有されません）。</p>
+</main>
+<script>
+loadAllData().then(() => {
+  const store = loadStore(), last = latestAnswers(store), idx = questionIndex();
+  // sections
+  const agg = {}; Object.keys(SEC_NAMES).forEach(k => agg[k] = {c:0, t:0});
+  Object.values(last).forEach(it => { const q = idx[it.qid]; if (q && agg[q.sec]) { agg[q.sec].t++; if (it.correct) agg[q.sec].c++; } });
+  document.getElementById("secs").innerHTML = Object.keys(SEC_NAMES).map(k => {
+    const p = pct(agg[k].c, agg[k].t);
+    return `<div class="secbar"><span>${SEC_NAMES[k]}<span class="small">${SEC_WEIGHT[k] === "-" ? "" : `（${SEC_WEIGHT[k]}%）`}</span></span><div class="track"><div class="fill" style="width:${p||0}%;background:${p===null?'#ccc':p>=80?'#1f9d55':p>=60?'#e0a800':'#d93025'}"></div></div><span>${p===null?'-':p+'%'} <span class="small">${agg[k].t}問</span></span></div>`;
+  }).join("");
+  // Nos
+  document.getElementById("nos").innerHTML = (window.DBP_MANIFEST || []).filter(m => m.no !== "R").map(m => {
+    const set = (window.DBP_QUIZ || {})[m.no]; const qs = set ? set.questions : [];
+    let c = 0, t = 0; qs.forEach(q => { if (last[q.id]) { t++; if (last[q.id].correct) c++; } });
+    const tries = store.attempts.filter(a => a.no === m.no).length;
+    return `<a href="quiz.html?no=${m.no}"><span class="num">No.${m.no}</span><span class="ttl">${esc(m.short)}</span>${tries ? `<span class="small">${tries}回</span>` : ""}${badge(t === qs.length && t ? pct(c, t) : (t ? pct(c, t) : null))}</a>`;
+  }).join("");
+  if (!(window.DBP_MANIFEST || []).some(m => m.no === "R")) document.getElementById("btnReview").style.display = "none";
+  const wrong = Object.values(last).filter(it => !it.correct).length;
+  document.getElementById("btnWrong").textContent = `間違えた問題だけ（${wrong}）`;
+});
+</script>
+</body></html>

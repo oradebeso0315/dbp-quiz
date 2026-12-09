@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBP テスト</title><link rel="stylesheet" href="style.css">
+<script src="app.js"></script><script src="data/manifest.js"></script></head>
+<body>
+<header><a href="index.html">←</a><span class="t" id="ttl">テスト</span><span id="prog"></span></header>
+<main id="main"></main>
+<script>
+const P = new URLSearchParams(location.search);
+const NO = P.get("no"), MODE = P.get("mode") || (NO ? "no" : "random");
+const L = "ABCDEFGH";
+let QS = [], cur = 0, chosen = null, items = [];
+
+function shuffle(a){ for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+loadAllData().then(() => {
+  const idx = questionIndex(), store = loadStore();
+  if (MODE === "no") {
+    const set = (window.DBP_QUIZ || {})[NO];
+    if (!set) { document.getElementById("main").innerHTML = '<div class="card">問題が見つかりません。</div>'; return; }
+    QS = set.questions.slice();
+    document.getElementById("ttl").textContent = NO === "R" ? "総復習編" : `No.${NO} ${set.short}`;
+  } else if (MODE === "wrong") {
+    const last = latestAnswers(store);
+    QS = shuffle(Object.values(last).filter(it => !it.correct && idx[it.qid]).map(it => idx[it.qid]));
+    document.getElementById("ttl").textContent = "間違えた問題";
+  } else {
+    QS = shuffle(Object.values(idx).filter(q => q.set !== "R")).slice(0, 20);
+    document.getElementById("ttl").textContent = "ランダム20問";
+  }
+  if (!QS.length) { document.getElementById("main").innerHTML = '<div class="card">対象の問題がありません。<br><a href="index.html">トップへ</a></div>'; return; }
+  show();
+});
+
+function show(){
+  const q = QS[cur]; chosen = null;
+  document.getElementById("prog").textContent = `${cur + 1}/${QS.length}`;
+  document.getElementById("main").innerHTML = `<div class="card" id="qc">
+    <div class="qhead"><span>${q.id.startsWith("R-") ? "総復習" : "No." + q.id.split("-")[0]} ・${SEC_NAMES[q.sec] || q.sec}</span><span>問${cur + 1}</span></div>
+    <div class="qtext">${rich(q.q)}</div>
+    ${q.choices.map((c, i) => `<button class="choice" data-i="${i}"><span class="mark"></span><span class="lab">${L[i]}</span>${rich(c)}<div class="exp">${rich(q.exp[i])}</div></button>`).join("")}
+    <div id="after"></div>
+    <button class="btn primary block" id="go" disabled>回答する</button></div>`;
+  document.querySelectorAll(".choice").forEach(b => b.onclick = () => {
+    if (document.getElementById("qc").classList.contains("done")) return;
+    document.querySelectorAll(".choice").forEach(x => x.classList.remove("sel"));
+    b.classList.add("sel"); chosen = +b.dataset.i; document.getElementById("go").disabled = false;
+  });
+  document.getElementById("go").onclick = answer;
+}
+
+function answer(){
+  const q = QS[cur], ok = chosen === q.answer;
+  items.push({qid: q.id, chosen, correct: ok});
+  const qc = document.getElementById("qc"); qc.classList.add("done");
+  document.querySelectorAll(".choice").forEach(b => {
+    const i = +b.dataset.i;
+    if (i === q.answer) { b.classList.add("ok"); b.querySelector(".mark").textContent = "○ 正解"; }
+    else if (i === chosen) { b.classList.add("ng"); b.querySelector(".mark").textContent = "× あなたの回答"; }
+  });
+  document.getElementById("after").innerHTML = `<div class="result ${ok ? "ok" : "ng"}">${ok ? "○ 正解！" : "× 不正解（正解は " + L[q.answer] + "）"}</div>` +
+    (q.point ? `<div class="point">${rich(q.point)}</div>` : "");
+  const go = document.getElementById("go");
+  go.textContent = cur + 1 < QS.length ? "次の問題へ" : "結果を見る";
+  go.onclick = () => { cur++; if (cur < QS.length) { show(); scrollTo(0, 0); } else finish(); };
+  qc.querySelector(".result").scrollIntoView({behavior: "smooth", block: "center"});
+}
+
+function finish(){
+  const store = loadStore();
+  const att = {ts: Date.now(), mode: MODE, no: MODE === "no" ? NO : null, items};
+  store.attempts.push(att); saveStore(store);
+  const c = items.filter(i => i.correct).length;
+  document.getElementById("prog").textContent = "";
+  document.getElementById("main").innerHTML = `<div class="card"><div class="score">${c} / ${items.length}</div>
+    <div style="text-align:center">${badge(pct(c, items.length))}</div></div>
+    <div class="card"><h2>ふりかえり</h2>${items.map((it, k) => { const q = QS[k];
+      return `<div class="review-item">${it.correct ? "○" : "×"} <b>問${k + 1}</b> ${rich(q.q.slice(0, 60))}${q.q.length > 60 ? "…" : ""}<div class="small">正解：${L[q.answer]}　${q.point ? rich(q.point) : ""}</div></div>`; }).join("")}</div>
+    <div class="row"><a class="btn sub" href="history.html?a=${store.attempts.length - 1}">解説を見直す</a><a class="btn primary" href="index.html">トップへ</a></div>`;
+}
+</script>
+</body></html>
